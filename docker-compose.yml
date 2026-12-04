@@ -1,0 +1,51 @@
+# revenant gauntlet lab. `dc` is a real Samba Active Directory domain
+# controller seeded with deliberately-weak objects; `attacker` is a
+# low-privilege workstation with the auditor. The gauntlet script drives both.
+services:
+  dc:
+    build: ./dc
+    image: revenant-dc:latest
+    hostname: dc01
+    environment:
+      REVENANT_REALM: GRAVELORD.LAB
+      REVENANT_DOMAIN: GRAVELORD
+      REVENANT_ADMIN_PASS: Nito-the-Gravelord-1
+    # Samba AD provisioning needs these to set sysvol ACLs and manage its stack.
+    cap_add:
+      - SYS_ADMIN
+      - NET_ADMIN
+    networks:
+      lab:
+        ipv4_address: 172.28.0.2
+        aliases:
+          - dc01.gravelord.lab
+          - gravelord.lab
+    healthcheck:
+      test: ["CMD-SHELL", "ldbsearch -H /var/lib/samba/private/sam.ldb '(sAMAccountName=svc_sql)' dn >/dev/null 2>&1 && test -f /var/lib/samba/.revenant-provisioned"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  attacker:
+    build: ./attacker
+    image: revenant-attacker:latest
+    depends_on:
+      dc:
+        condition: service_healthy
+    environment:
+      REVENANT_REALM: GRAVELORD.LAB
+      REVENANT_DOMAIN: GRAVELORD
+    dns:
+      # resolve the realm's SRV/A records via the DC's internal DNS
+      - 172.28.0.2
+    networks:
+      - lab
+    # stay up so the gauntlet can exec audit runs before and after hardening
+    command: ["sleep", "infinity"]
+
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

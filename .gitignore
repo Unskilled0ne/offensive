@@ -1,0 +1,8 @@
+# local audit artifacts
+*.json
+!/.github/**/*.json
+weak.out
+hardened.out
+*.ccache
+__pycache__/
+*.pyc
