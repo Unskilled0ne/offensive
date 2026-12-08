@@ -41,4 +41,12 @@ echo "[seed] tiered groups for BloodHound attack paths"
 st group add "Tier0 Admins" >/dev/null 2>&1 || true
 st group addmembers "Domain Admins" siegmeyer >/dev/null 2>&1 || true  # over-privileged helpdesk user
 
+echo "[seed] ACL abuse: grant a standard user GenericAll over Domain Admins"
+# laurentius can now rewrite the group and add himself -> Domain Admin.
+python3 /usr/local/bin/acl.py add genericall laurentius "(sAMAccountName=Domain Admins)"
+
+echo "[seed] DCSync: grant a standard user the replication rights on the domain"
+# quelana can now replicate every secret from the domain head.
+python3 /usr/local/bin/acl.py add dcsync quelana "@DOMAIN"
+
 echo "[seed] done"

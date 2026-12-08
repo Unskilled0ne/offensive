@@ -5,7 +5,9 @@
 `revenant` stands up a live **Samba Active Directory domain controller**, seeds it
 with the misconfigurations that end most internal engagements — a Kerberoastable
 service account, an AS-REP-roastable user, a standard user sitting in Domain
-Admins, a weak password policy, and a directory that accepts unsigned LDAP binds —
+Admins, a user with full control over the Domain Admins group, a user holding
+DCSync rights, a weak password policy, and a directory that accepts unsigned
+LDAP binds —
 and then, from a **low-privilege domain foothold**, enumerates that attack surface
 the way an attacker would. It then applies hardening and proves, in the same run,
 that every finding is gone.
@@ -15,7 +17,7 @@ the weak domain has findings and the hardened domain has none. There are no mock
 the auditor talks real LDAP and Kerberos to a real DC.
 
 ```
-weak domain  ─► audit ─► 6 findings (exit 6)
+weak domain  ─► audit ─► 8 findings (exit 8)
                  │
              harden.sh (on the DC)
                  │
@@ -31,10 +33,16 @@ hardened dom ─► audit ─► 0 findings (exit 0)   ✓ gauntlet passes
 | Over-privileged user | critical | non-baseline member of `Domain Admins` | remove from the group |
 | Weak password policy | medium | `minPwdLength < 8` / complexity disabled | enforce length 14 + complexity |
 | LDAP signing not enforced | high | an unencrypted simple bind is accepted | `ldap server require strong auth = yes` |
+| ACL abuse over a tier-0 group | critical | a non-default trustee with GenericAll / GenericWrite / WriteDacl / WriteOwner on Domain Admins (from its `nTSecurityDescriptor`) | drop the ACE |
+| DCSync rights | critical | a non-DC principal granted both replication rights (`Get-Changes` + `Get-Changes-All`) on the domain head | drop the ACEs |
 
 Each row maps to one object in [`dc/seed.sh`](dc/seed.sh), one check in
 [`attacker/revenant_audit.py`](attacker/revenant_audit.py), and one step in
-[`defense/harden.sh`](defense/harden.sh).
+[`defense/harden.sh`](defense/harden.sh). The ACL and DCSync findings are read
+from the object security descriptors over LDAP, with the
+`LDAP_SERVER_SD_FLAGS` control so the DC returns the DACL to the foothold
+account; [`dc/acl.py`](dc/acl.py) grants and revokes them on the DC with
+Samba's own bindings.
 
 ## Run it
 
@@ -61,7 +69,7 @@ docker compose down -v
 ## Layout
 
 ```
-dc/        Samba AD DC image + provisioning + weak-object seeding
+dc/        Samba AD DC image + provisioning + weak-object seeding (acl.py grants/revokes ACEs)
 attacker/  low-privilege workstation image + the LDAP/Kerberos auditor
 defense/   harden.sh — remediates every finding on the DC
 tests/     run_gauntlet.sh — the attack → harden → re-audit orchestrator
@@ -72,7 +80,9 @@ tests/     run_gauntlet.sh — the attack → harden → re-audit orchestrator
 
 - **A real domain, not a mock.** The DC is Samba in AD-DC mode, so Kerberos,
   LDAP and SMB behave like a production directory. Findings are proven by what
-  the directory actually answers.
+  the directory actually answers: the ACL and DCSync checks parse the real
+  `nTSecurityDescriptor` the DC returns, and hardening is proven by the same
+  descriptor coming back clean.
 - **Reproducible tooling.** `impacket` is pinned to a specific commit (see
   [`attacker/Dockerfile`](attacker/Dockerfile)): the 0.12.0 release cannot
   complete an LDAP bind against Samba AD — its SASL bind PDU is rejected as an
