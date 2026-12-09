@@ -1,14 +1,25 @@
-name: Gauntlet
+name: kube-gauntlet
 
 on:
   push:
     branches: [main]
+    paths:
+      - "kube-gauntlet/**"
+      - ".github/workflows/kube-gauntlet.yml"
   pull_request:
+    paths:
+      - "kube-gauntlet/**"
+      - ".github/workflows/kube-gauntlet.yml"
   schedule:
     - cron: "17 5 * * 1"  # weekly: catches upstream chart or kernel behaviour changes
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: kube-gauntlet
 
 jobs:
   gauntlet:

@@ -133,8 +133,8 @@ An export can also carry `LambdaFunctions` and `Instances` lists (the shape
 ## Run it
 
 ```bash
-git clone https://github.com/Unskilled0ne/cloudpath.git
-cd cloudpath
+git clone https://github.com/Unskilled0ne/offensive.git
+cd offensive/cloudpath
 python3 -m venv venv && . venv/bin/activate
 pip install -r requirements.txt
 
