@@ -146,7 +146,7 @@ pytest                                # 34 tests
 ```
 
 `--serve` exposes `/api/analysis`, `/api/paths` and `/api/hygiene`. `--soar`
-posts critical paths to [aegis-soar](https://github.com/Unskilled0ne/aegis-soar).
+posts critical paths to [aegis-soar](https://github.com/Unskilled0ne/defense-stack/tree/main/aegis-soar).
 
 ## Layout
 

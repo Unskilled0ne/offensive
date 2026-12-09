@@ -15,7 +15,7 @@ They used to be separate repositories; their history was imported here intact.
 | [`kube-gauntlet`](kube-gauntlet/) | Runs each attack in an `open` namespace, where it must succeed, and a `hardened` one, where a named Kyverno or Tetragon control must stop it | [![kube-gauntlet](https://github.com/Unskilled0ne/offensive/actions/workflows/kube-gauntlet.yml/badge.svg)](https://github.com/Unskilled0ne/offensive/actions/workflows/kube-gauntlet.yml) |
 
 cloudpath and revenant output feeds
-[nist-csf-assessment](https://github.com/Unskilled0ne/nist-csf-assessment)
+[nist-csf-assessment](https://github.com/Unskilled0ne/defense-stack/tree/main/nist-csf-assessment)
 through its `--evidence` option.
 
 Related: [ai-redteam](https://github.com/Unskilled0ne/ai-redteam),
