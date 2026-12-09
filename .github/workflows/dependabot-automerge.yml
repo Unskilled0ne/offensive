@@ -1,0 +1,53 @@
+name: dependabot-automerge
+
+# Merges Dependabot's grouped minor/patch updates once every check on the PR
+# has passed. Major updates arrive as separate PRs and are left for review.
+# A merge made with GITHUB_TOKEN does not trigger push workflows, so the
+# workflows covering the changed paths are dispatched on main afterwards.
+
+on:
+  workflow_run:
+    workflows: ["cloudpath", "kube-gauntlet", "revenant"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      contains(github.event.workflow_run.head_branch, 'minor-and-patch')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SINGLE_PROJECT: "false"
+    steps:
+      - name: Merge when every check has passed
+        run: |
+          set -euo pipefail
+          pr=$(gh pr list --head "$BRANCH" --author 'app/dependabot' --state open --json number --jq '.[0].number // empty')
+          [ -n "$pr" ] || { echo "no open PR for $BRANCH"; exit 0; }
+          states=$(gh pr view "$pr" --json statusCheckRollup \
+            --jq '[.statusCheckRollup[] | if (.conclusion // "") != "" then .conclusion elif (.state // "") != "" then .state else (.status // "UNKNOWN") end] | unique | join(" ")')
+          echo "PR #$pr checks: $states"
+          for s in $states; do
+            case "$s" in
+              SUCCESS|SKIPPED|NEUTRAL) ;;
+              *) echo "not merging yet ($s)"; exit 0 ;;
+            esac
+          done
+          files=$(gh pr view "$pr" --json files --jq '.files[].path')
+          gh pr merge "$pr" --squash --delete-branch
+          for wf in $(gh api "repos/$GH_REPO/actions/workflows" --jq '.workflows[].path | select(startswith(".github/workflows/")) | ltrimstr(".github/workflows/")'); do
+            [ "$wf" = dependabot-automerge.yml ] && continue
+            proj=${wf%.yml}; proj=${proj%-container}
+            if [ "$SINGLE_PROJECT" = true ] || echo "$files" | grep -qE "^(\.github/workflows/$wf\$|$proj/)"; then
+              gh workflow run "$wf" --ref main && echo "dispatched $wf"
+            fi
+          done
