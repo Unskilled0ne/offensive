@@ -1,7 +1,8 @@
 name: dependabot-automerge
 
-# Merges Dependabot's grouped minor/patch updates once every check on the PR
-# has passed. Major updates arrive as separate PRs and are left for review.
+# Merges Dependabot's grouped minor/patch updates, and updates that only raise
+# a ">=" floor (CI already installs the newest release), once every check on
+# the PR has passed. Other major updates are left for review.
 # A merge made with GITHUB_TOKEN does not trigger push workflows, so the
 # workflows covering the changed paths are dispatched on main afterwards.
 
@@ -19,8 +20,7 @@ jobs:
   merge:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
-      contains(github.event.workflow_run.head_branch, 'minor-and-patch')
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -33,6 +33,10 @@ jobs:
           set -euo pipefail
           pr=$(gh pr list --head "$BRANCH" --author 'app/dependabot' --state open --json number --jq '.[0].number // empty')
           [ -n "$pr" ] || { echo "no open PR for $BRANCH"; exit 0; }
+          title=$(gh pr view "$pr" --json title --jq .title)
+          if [[ "$BRANCH" != *minor-and-patch* && ! "$title" =~ update\ .*\ requirement\ from\ \>= ]]; then
+            echo "left for review: $title"; exit 0
+          fi
           states=$(gh pr view "$pr" --json statusCheckRollup \
             --jq '[.statusCheckRollup[] | if (.conclusion // "") != "" then .conclusion elif (.state // "") != "" then .state else (.status // "UNKNOWN") end] | unique | join(" ")')
           echo "PR #$pr checks: $states"
