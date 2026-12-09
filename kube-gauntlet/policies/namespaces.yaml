@@ -1,0 +1,14 @@
+# The same attacks run in both namespaces: "open" shows what each one achieves with no
+# controls, "hardened" shows which control stops it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: open
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hardened
+  labels:
+    gauntlet.security/hardened: "true"
+    # Pod Security Admission stays off so each Kyverno policy is what is being tested.

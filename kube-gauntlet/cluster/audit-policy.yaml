@@ -1,0 +1,20 @@
+# Kubernetes API audit policy: record what the attack scenarios need as evidence
+# (secret access, exec, privileged pod attempts) without logging every watch.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: ["RequestReceived"]
+rules:
+  - level: None
+    users: ["system:kube-proxy", "system:apiserver"]
+  - level: None
+    verbs: ["watch", "list"]
+    resources: [{group: "", resources: ["events", "endpoints"]}, {group: "coordination.k8s.io"}]
+  - level: Metadata
+    resources: [{group: "", resources: ["secrets", "configmaps", "serviceaccounts/token"]}]
+  - level: RequestResponse
+    resources: [{group: "", resources: ["pods/exec", "pods/attach", "pods/portforward"]}]
+  - level: Request
+    verbs: ["create", "update", "patch"]
+    resources: [{group: "", resources: ["pods"]}, {group: "rbac.authorization.k8s.io"}]
+  - level: Metadata
+    omitStages: ["ResponseStarted"]

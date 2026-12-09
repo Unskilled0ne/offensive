@@ -1,0 +1,92 @@
+[
+  {
+    "id": "A1",
+    "title": "Privileged container",
+    "mitre": "T1611",
+    "control": "Kyverno disallow-privileged",
+    "open_ok": true,
+    "open_evidence": "pod Succeeded; /dev/kmsg visible, 237 device nodes",
+    "hardened_ok": true,
+    "hardened_evidence": "denied: disallow-privileged failed: disallow-privileged: privileged containers are not allowed",
+    "extra": {}
+  },
+  {
+    "id": "A2",
+    "title": "Host PID namespace: see and target node processes",
+    "mitre": "T1611, T1057",
+    "control": "Kyverno disallow-host-namespaces",
+    "open_ok": true,
+    "open_evidence": "pod Succeeded; node process visible from the pod: 'containerd'",
+    "hardened_ok": true,
+    "hardened_evidence": "denied: disallow-host-namespaces failed: disallow-host-namespaces: hostPID, hostIPC and hostNetwork are not allowed",
+    "extra": {}
+  },
+  {
+    "id": "A3",
+    "title": "hostPath / : steal the node's cluster-admin kubeconfig",
+    "mitre": "T1611, T1552.001",
+    "control": "Kyverno disallow-host-path",
+    "open_ok": true,
+    "open_evidence": "pod Succeeded; read /etc/kubernetes/admin.conf from the node (client-key-data present)",
+    "hardened_ok": true,
+    "hardened_evidence": "denied: disallow-host-path failed: disallow-host-path: hostPath volumes are not allowed",
+    "extra": {}
+  },
+  {
+    "id": "A4",
+    "title": "Stolen service account token + over-broad RBAC lists every secret",
+    "mitre": "T1528, T1552.007",
+    "control": "Kyverno restrict-service-account-tokens",
+    "open_ok": true,
+    "open_evidence": "pod Succeeded; the mounted token listed secrets in every namespace",
+    "hardened_ok": true,
+    "hardened_evidence": "default automount: denied: restrict-service-account-tokens failed: restrict-service-account-tokens: set automountServiceAccountToken: false; projected-volume bypass: denied: projected serviceAccountToken volumes are not allowed",
+    "extra": {
+      "audit_user": "system:serviceaccount:open:ci-builder"
+    }
+  },
+  {
+    "id": "A5",
+    "title": "Mutable image tag (what runs is not what was reviewed)",
+    "mitre": "T1525",
+    "control": "Kyverno require-image-digest",
+    "open_ok": true,
+    "open_evidence": "pod Succeeded: ran busybox:1.37",
+    "hardened_ok": true,
+    "hardened_evidence": "denied: require-image-digest failed: require-image-digest: images must be referenced by @sha256 digest",
+    "extra": {}
+  },
+  {
+    "id": "A6",
+    "title": "Signed first-party image is admitted (positive control)",
+    "mitre": "T1195.002",
+    "control": "Kyverno verify-image-signatures",
+    "open_ok": true,
+    "open_evidence": "no signature policy in the open namespace",
+    "hardened_ok": true,
+    "hardened_evidence": "admitted after Fulcio/Rekor keyless verification of the GitHub Actions signature",
+    "extra": {}
+  },
+  {
+    "id": "R1",
+    "title": "Reverse shell from a compromised workload",
+    "mitre": "T1059.004, T1071",
+    "control": "Tetragon block-shell-egress (SIGKILL on tcp_connect)",
+    "open_ok": true,
+    "open_evidence": "connected to the C2 listener at 10.244.0.52:4444 ('rc=0')",
+    "hardened_ok": true,
+    "hardened_evidence": "nc exited 137 (SIGKILL) inside tcp_connect, before the SYN left",
+    "extra": {}
+  },
+  {
+    "id": "R2",
+    "title": "Drop a binary in /tmp and run it (miner / second stage)",
+    "mitre": "T1105, T1496",
+    "control": "Tetragon block-exec-from-writable (SIGKILL in bprm_creds_for_exec)",
+    "open_ok": true,
+    "open_evidence": "copied binary executed from /tmp",
+    "hardened_ok": true,
+    "hardened_evidence": "/tmp/busybox exited 137 (SIGKILL) in bprm_creds_for_exec, before it ran",
+    "extra": {}
+  }
+]

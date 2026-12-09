@@ -1,0 +1,21 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-image-digest
+  annotations:
+    gauntlet.security/mitre: "T1525"
+    gauntlet.security/why: "Tags are mutable; a digest pins exactly what was reviewed and scanned."
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchLabels:
+        gauntlet.security/hardened: "true"
+  validations:
+    - expression: "(object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : []) + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])).all(c, c.image.contains('@sha256:'))"
+      message: "require-image-digest: images must be referenced by @sha256 digest"

@@ -1,0 +1,42 @@
+name: Gauntlet
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"  # weekly: catches upstream chart or kernel behaviour changes
+
+permissions:
+  contents: read
+
+jobs:
+  gauntlet:
+    name: Attack the open and hardened namespaces
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install kind, kubectl and helm (checksum-verified)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"; cd "$HOME/bin"
+          curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64.sha256sum | awk '{print $1"  kind"}' | sha256sum -c -
+          curl -fsSLo kubectl https://dl.k8s.io/release/v1.37.3/bin/linux/amd64/kubectl
+          echo "$(curl -fsSL https://dl.k8s.io/release/v1.37.3/bin/linux/amd64/kubectl.sha256)  kubectl" | sha256sum -c -
+          curl -fsSLo helm.tgz https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz
+          echo "$(curl -fsSL https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz.sha256sum | awk '{print $1}')  helm.tgz" | sha256sum -c -
+          tar -xzf helm.tgz --strip-components=1 linux-amd64/helm && rm helm.tgz
+          chmod +x kind kubectl helm
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Cluster, Kyverno, Tetragon and policies
+        run: ./up.sh
+
+      - name: Run the gauntlet
+        run: ./gauntlet.py --out reports
+
+      - name: Report
+        if: always()
+        run: cat reports/report.md >> "$GITHUB_STEP_SUMMARY"

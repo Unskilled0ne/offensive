@@ -1,0 +1,21 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-host-namespaces
+  annotations:
+    gauntlet.security/mitre: "T1611"
+    gauntlet.security/why: "hostPID lets nsenter reach the node's PID 1; hostNetwork and hostIPC expose node services and memory."
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchLabels:
+        gauntlet.security/hardened: "true"
+  validations:
+    - expression: "!(has(object.spec.hostPID) && object.spec.hostPID) && !(has(object.spec.hostIPC) && object.spec.hostIPC) && !(has(object.spec.hostNetwork) && object.spec.hostNetwork)"
+      message: "disallow-host-namespaces: hostPID, hostIPC and hostNetwork are not allowed"

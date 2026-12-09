@@ -1,0 +1,23 @@
+# Kill a shell or netcat the moment it opens a TCP connection: reverse shells and
+# download-and-execute one-liners both start this way. Enforced in the kernel by
+# Tetragon, so it holds even if the container image is attacker-controlled.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: block-shell-egress
+  namespace: hardened
+  annotations:
+    gauntlet.security/mitre: "T1059.004,T1071"
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: ["/bin/sh", "/bin/bash", "/usr/bin/bash", "/bin/dash", "/bin/busybox", "/usr/bin/nc", "/bin/nc", "/usr/bin/ncat"]
+          matchActions:
+            - action: Sigkill

@@ -1,0 +1,23 @@
+# Kill any process that tries to execute a binary from a world-writable directory:
+# the drop-and-run step of cryptominers and second-stage payloads.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: block-exec-from-writable
+  namespace: hardened
+  annotations:
+    gauntlet.security/mitre: "T1105,T1496"
+spec:
+  kprobes:
+    - call: security_bprm_creds_for_exec
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values: ["/tmp/", "/dev/shm/", "/var/tmp/"]
+          matchActions:
+            - action: Sigkill
