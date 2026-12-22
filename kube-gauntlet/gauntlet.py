@@ -305,10 +305,10 @@ def report(results: list[Result], audit: str) -> str:
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for r in results:
-        o = ("✅ succeeded: " if r.open_ok else "❌ did not succeed: ") + r.open_evidence
-        h = ("✅ stopped: " if r.hardened_ok else "❌ NOT stopped: ") + r.hardened_evidence
+        o = ("succeeded: " if r.open_ok else "FAILED, attack did not succeed: ") + r.open_evidence
+        h = ("stopped: " if r.hardened_ok else "FAILED, not stopped: ") + r.hardened_evidence
         if r.id == "A6":
-            h = ("✅ " if r.hardened_ok else "❌ ") + r.hardened_evidence
+            h = ("" if r.hardened_ok else "FAILED: ") + r.hardened_evidence
         lines.append(f"| {r.id} | {r.title} | {r.mitre} | {o} | {h} | {r.control} |")
     lines += ["", f"**Detection evidence (API audit log):** {audit}", ""]
     return "\n".join(lines)
